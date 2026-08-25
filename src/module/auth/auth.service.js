@@ -1,7 +1,9 @@
 import bcrypt from "bcrypt";
 import { User } from "./auth.model.js";
-import { generatedToken } from "../../utils/generateToken.js";
 import { NotificationService } from "../notification/notification.service.js";
+import { LiveEventService } from "../../socket/liveEvent.service.js";
+import { generatedToken } from "../../utils/generateToken.js";
+
 
 const registarUser = async (payLoad) => {
   const { name, email, password, role } = payLoad;
@@ -16,10 +18,6 @@ const registarUser = async (payLoad) => {
 
   const hasPassword = await bcrypt.hash(password, 10);
 
-  // -----------------------------
-  // CREATE USER
-  // role: "organization" হলে name-ই company/organization এর নাম হিসেবে গণ্য হবে
-  // -----------------------------
   const user = await User.create({
     name,
     email,
@@ -28,7 +26,7 @@ const registarUser = async (payLoad) => {
   });
 
   // -----------------------------
-  // super_admin দের জানানো + এই user কে নিজেকে "account created" জানানো
+  // Bell notification (super_admin + নিজে)
   // -----------------------------
   await NotificationService.createAndEmitMultiple([
     {
@@ -46,6 +44,21 @@ const registarUser = async (payLoad) => {
       meta: { userId: user._id },
     },
   ]);
+
+  // -----------------------------
+  // Dashboard table এর জন্য raw structured data broadcast
+  // (এখন এটা LiveEventService এর মাধ্যমে - auth.service.js
+  // socket.io এর ব্যাপারে কিছুই সরাসরি জানে না)
+  // -----------------------------
+  if (user.role === "organization") {
+    LiveEventService.emitToRoom("super-admin-room", "new-organization", {
+      _id: user._id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      createdAt: user.createdAt,
+    });
+  }
 
   return {
     id: user._id,
@@ -84,7 +97,16 @@ const LogInUser = async (payLoad) => {
   };
 };
 
+const getAllOrganizations = async () => {
+  const organizations = await User.find({ role: "organization" })
+    .select("-password")
+    .sort({ createdAt: -1 });
+
+  return organizations;
+};
+
 export const AuthService = {
   registarUser,
   LogInUser,
+  getAllOrganizations,
 };
