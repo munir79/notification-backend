@@ -6,6 +6,7 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
+      // role === "organization" হলে এই field-ই company/organization এর নাম হিসেবে ব্যবহার হবে
     },
 
     email: {
@@ -21,10 +22,15 @@ const userSchema = new mongoose.Schema(
       required: true,
     },
 
+    // -----------------------------------------------------
+    // super_admin   -> পুরো platform এর owner (আগে যেটা "admin" ছিল)
+    // organization  -> company account, তারা job post করবে
+    // candidate     -> job seeker, তারা job এ apply করবে (আগে যেটা "user" ছিল)
+    // -----------------------------------------------------
     role: {
       type: String,
-      enum: ["admin", "user"],
-      default: "user",
+      enum: ["super_admin", "organization", "candidate"],
+      default: "candidate",
     },
   },
   {

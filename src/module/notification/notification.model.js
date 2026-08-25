@@ -2,25 +2,24 @@ import mongoose from "mongoose";
 
 const notificationSchema = new mongoose.Schema(
   {
-    // ---------------------------------------------------
-    // এই notification টা কার জন্য - দুই ধরনের হতে পারে:
-    // 1. recipient      -> নির্দিষ্ট একজন user (specific user targeted)
-    // 2. recipientRole  -> role-based broadcast (যেমন সব admin কে)
-    // দুটোর মধ্যে যেকোনো একটাই থাকবে, দুটো একসাথে না (service লেয়ারে validate হবে)
-    // ---------------------------------------------------
     recipient: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       default: null,
     },
 
+    // -----------------------------------------------------
+    // এখন শুধু "super_admin" role broadcast এর জন্য ব্যবহার হবে।
+    // organization ও candidate সবসময় "recipient" (targeted) দিয়ে পাবে,
+    // কারণ প্রতিটা job/application নির্দিষ্ট একটা organization/candidate
+    // এর সাথে সম্পর্কিত - broadcast করার দরকার নেই তাদের জন্য
+    // -----------------------------------------------------
     recipientRole: {
       type: String,
-      enum: ["admin", "user", null],
+      enum: ["super_admin", null],
       default: null,
     },
 
-    // কে এই ঘটনাটা ঘটিয়েছে (যেমন যে user register করলো / product add করলো)
     sender: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -29,7 +28,14 @@ const notificationSchema = new mongoose.Schema(
 
     type: {
       type: String,
-      enum: ["USER_REGISTERED", "USER_LOGIN", "PRODUCT_ADDED"],
+      enum: [
+        "USER_REGISTERED",
+        "USER_LOGIN",
+        "PRODUCT_ADDED",
+        "JOB_APPLICATION_SUBMITTED", // candidate কে - "আপনার apply সফল হয়েছে"
+        "NEW_JOB_APPLICANT", // organization কে - "X আপনার job এ apply করেছে"
+        "PLATFORM_NEW_APPLICATION", // super_admin কে - "X, Y company তে apply করেছে"
+      ],
       required: true,
     },
 
@@ -38,22 +44,11 @@ const notificationSchema = new mongoose.Schema(
       required: true,
     },
 
-    // extra flexible data (productId, userId ইত্যাদি) - frontend পরে এটা ব্যবহার করে redirect/detail দেখাতে পারবে
     meta: {
       type: mongoose.Schema.Types.Mixed,
       default: {},
     },
 
-    // ---------------------------------------------------
-    // NOTE (গুরুত্বপূর্ণ ডিজাইন সিদ্ধান্ত):
-    // এখন আমরা সহজ single isRead রাখছি।
-    // এর মানে: recipientRole-based (admin broadcast) notification এ
-    // একজন admin read করলে সবার জন্যই read হয়ে যাবে (shared status)।
-    // recipient-based (specific user) notification এ এটা কোনো সমস্যা না,
-    // কারণ ওটা একজনের জন্যই।
-    // পরে চাইলে "readBy: [userId]" array দিয়ে per-admin read status
-    // আলাদা করে দেওয়া যাবে - এখন MVP হিসেবে simple রাখছি।
-    // ---------------------------------------------------
     isRead: {
       type: Boolean,
       default: false,

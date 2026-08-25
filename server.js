@@ -11,7 +11,7 @@ const PORT = process.env.PORT || 5000;
 
 // -----------------------------------------------------
 // Express app কে raw HTTP server দিয়ে wrap করছি
-// কারণ Socket.io Express app এর সাথে সরাসরি bind হয় না,
+// কারণ Socket.io Express app এর সাথে সরাসরি bind হয় না,-
 // একে http server লাগে
 // -----------------------------------------------------
 const server = http.createServer(app);

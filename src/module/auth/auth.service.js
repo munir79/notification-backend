@@ -1,12 +1,8 @@
 import bcrypt from "bcrypt";
 import { User } from "./auth.model.js";
-import { NotificationService } from "../notification/notification.service.js";
 import { generatedToken } from "../../utils/generateToken.js";
+import { NotificationService } from "../notification/notification.service.js";
 
-
-// ---------------------------------------------------
-// REGISTER: নতুন user account তৈরি
-// ---------------------------------------------------
 const registarUser = async (payLoad) => {
   const { name, email, password, role } = payLoad;
 
@@ -22,6 +18,7 @@ const registarUser = async (payLoad) => {
 
   // -----------------------------
   // CREATE USER
+  // role: "organization" হলে name-ই company/organization এর নাম হিসেবে গণ্য হবে
   // -----------------------------
   const user = await User.create({
     name,
@@ -31,24 +28,15 @@ const registarUser = async (payLoad) => {
   });
 
   // -----------------------------
-  // দুইটা আলাদা audience কে notification পাঠাচ্ছি (parallel এ):
-  //
-  // 1. admin-room -> "X নামে একজন account create করেছে"
-  //    -> live emit হবে (admin সাধারণত সবসময় connected থাকে)
-  //
-  // 2. এই নতুন user নিজে -> "আপনার account সফলভাবে তৈরি হয়েছে"
-  //    -> শুধু DB তে save হবে এখন, কারণ এই user এখনো socket
-  //       connect করেনি (token-ই তো এখনো পায়নি)
-  //    -> user login করার পর getMyNotifications API দিয়ে
-  //       এটা bell এ দেখতে পাবে
+  // super_admin দের জানানো + এই user কে নিজেকে "account created" জানানো
   // -----------------------------
   await NotificationService.createAndEmitMultiple([
     {
-      recipientRole: "admin",
+      recipientRole: "super_admin",
       sender: user._id,
       type: "USER_REGISTERED",
-      message: `${user.name} has created a new account.`,
-      meta: { userId: user._id, email: user.email },
+      message: `${user.name} has created a new account as ${user.role}.`,
+      meta: { userId: user._id, email: user.email, role: user.role },
     },
     {
       recipient: user._id,
@@ -59,9 +47,6 @@ const registarUser = async (payLoad) => {
     },
   ]);
 
-  // -----------------------------
-  // RETURN USER
-  // -----------------------------
   return {
     id: user._id,
     name: user.name,
@@ -72,14 +57,6 @@ const registarUser = async (payLoad) => {
   };
 };
 
-// ---------------------------------------------------
-// LOGIN: existing user login করা
-// এখানে ইচ্ছাকৃতভাবে কোনো নতুন notification তৈরি করছি না।
-// কারণ: প্রতিবার login এ নতুন notification বানালে bell এ
-// একই মেসেজ বারবার জমা হয়ে spam হয়ে যাবে।
-// "account created successfully" মেসেজটা register এর সময়েই
-// DB তে তৈরি হয়ে গেছে - login এর পর frontend সেটা fetch করে দেখাবে।
-// ---------------------------------------------------
 const LogInUser = async (payLoad) => {
   const { email, password } = payLoad;
 

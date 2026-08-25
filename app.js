@@ -5,6 +5,8 @@ import globalErrorHandelar from "./src/middleware/globalErrorHandeler.js";
 import notFound from "./src/middleware/notFound.js";
 import { NotificationRouter } from "./src/module/notification/notification.router.js";
 import { AuthRouter } from "./src/module/auth/auth.router.js";
+import { JobRouter } from "./src/module/job/job.router.js";
+import { ApplicationRouter } from "./src/module/application/application.router.js";
 
 
 
@@ -21,6 +23,8 @@ app.get("/", (req, res) => {
 
 app.use("/api/v1/notifications", NotificationRouter);
 app.use("/api/v1/auth",AuthRouter);
+app.use("/api/v1/jobs", JobRouter);
+app.use("/api/v1/applications", ApplicationRouter);
 
 
 

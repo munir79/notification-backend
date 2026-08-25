@@ -1,17 +1,6 @@
-
-
-// ---------------------------------------------------
-// একটা notification document = একটা "audience"।
-// audience দুই রকম হতে পারে:
-//   - recipient (specific user)
-//   - recipientRole (role broadcast, যেমন সব admin)
-// দুটো একসাথে দিলে ambiguous হয়ে যায় (isRead কার জন্য?)
-// তাই strict validation রাখলাম
-
-import { getIO } from "../../socket/socket.js";
 import { Notification } from "./notification.model.js";
+import { getIO } from "../../socket/socket.js";
 
-// ---------------------------------------------------
 const createAndEmitNotification = async ({
   recipient = null,
   recipientRole = null,
@@ -30,7 +19,6 @@ const createAndEmitNotification = async ({
     throw new Error("recipient অথবা recipientRole - যেকোনো একটা অবশ্যই দিতে হবে।");
   }
 
-  // ধাপ ১: DB তে notification save করছি
   const notification = await Notification.create({
     recipient,
     recipientRole,
@@ -40,25 +28,17 @@ const createAndEmitNotification = async ({
     meta,
   });
 
-  // ধাপ ২: real-time emit করছি সংশ্লিষ্ট room এ
   const io = getIO();
 
-  if (recipientRole === "admin") {
-    // "admin-room" এ যত admin connected আছে, সবাই একসাথে পাবে
-    io.to("admin-room").emit("notification", notification);
+  if (recipientRole ==="super_admin") {
+    io.to("super-admin-room").emit("notification", notification);
   } else if (recipient) {
-    // শুধু এই নির্দিষ্ট user এর personal room এ পাঠাচ্ছি
     io.to(`user-${recipient}`).emit("notification", notification);
   }
 
   return notification;
 };
 
-// ---------------------------------------------------
-// একসাথে একাধিক audience কে notification পাঠানোর জন্য
-// (যেমন: product add করলে -> নিজেকে একটা, admin দের একটা - দুটো আলাদা document)
-// Promise.all দিয়ে parallel এ পাঠাচ্ছি, sequential await এর delay এড়াতে
-// ---------------------------------------------------
 const createAndEmitMultiple = async (notificationsArray) => {
   const results = await Promise.all(
     notificationsArray.map((n) => createAndEmitNotification(n))
@@ -67,10 +47,6 @@ const createAndEmitMultiple = async (notificationsArray) => {
   return results;
 };
 
-// ---------------------------------------------------
-// লগইন করা user এর জন্য তার সব notification আনা
-// (specific তার recipient হিসেবে থাকা + তার role অনুযায়ী broadcast পাওয়া, দুটোই)
-// ---------------------------------------------------
 const getMyNotifications = async (userId, userRole) => {
   const notifications = await Notification.find({
     $or: [{ recipient: userId }, { recipientRole: userRole }],
@@ -79,9 +55,6 @@ const getMyNotifications = async (userId, userRole) => {
   return notifications;
 };
 
-// ---------------------------------------------------
-// একটা নির্দিষ্ট notification read হিসেবে mark করা
-// ---------------------------------------------------
 const markAsRead = async (notificationId) => {
   const updated = await Notification.findByIdAndUpdate(
     notificationId,
@@ -92,8 +65,6 @@ const markAsRead = async (notificationId) => {
   return updated;
 };
 
-
-//
 const markAllAsRead = async (userId, userRole) => {
   const result = await Notification.updateMany(
     {
@@ -106,8 +77,6 @@ const markAllAsRead = async (userId, userRole) => {
   return result;
 };
 
-
-//
 const deleteNotification = async (notificationId) => {
   const deleted = await Notification.findByIdAndDelete(notificationId);
 
@@ -118,9 +87,6 @@ const deleteNotification = async (notificationId) => {
   return deleted;
 };
 
-
-// একজন user এর সব notification (personal + তার role broadcast) ডিলিট করা
-// -----------------------------------------------------
 const deleteAllNotifications = async (userId, userRole) => {
   const result = await Notification.deleteMany({
     $or: [{ recipient: userId }, { recipientRole: userRole }],
