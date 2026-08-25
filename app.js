@@ -1,8 +1,10 @@
-import express from 'express';
+import express from "express";
 
-import cors from 'cors';
-import globalErrorHandelar from './src/middleware/globalErrorHandeler.js';
-import notFound from './src/middleware/notFound.js';
+import cors from "cors";
+import globalErrorHandelar from "./src/middleware/globalErrorHandeler.js";
+import notFound from "./src/middleware/notFound.js";
+import { NotificationRouter } from "./src/module/notification/notification.router.js";
+import { AuthRouter } from "./src/module/auth/auth.router.js";
 
 
 
@@ -14,12 +16,13 @@ app.use(cors());
 app.use(express.json());
 
 app.get("/", (req, res) => {
-  res.send("Server is running");
+  res.send("LIVE SERVER IS RUNNING");
 });
 
-// app.use('/api/v1/user',AuthRouter);
-// app.use('/api/v1/message',MessageRouter);
-// app.use('/api/v1/conversation',ConversationRouter)
+app.use("/api/v1/notifications", NotificationRouter);
+app.use("/api/v1/auth",AuthRouter);
+
+
 
 
 

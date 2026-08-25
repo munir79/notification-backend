@@ -1,31 +1,32 @@
+import jwt from "jsonwebtoken";
 
-// import jwt from 'jsonwebtoken';
-// import { User } from '../module/user/user.model.js';
+export const verifyToken = (req, res, next) => {
+  try {
+    const authHeader = req.headers.authorization;
 
-// export const protect=async(req,res, next)=>{
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      return res.status(401).json({
+        success: false,
+        message: "Authorization token missing",
+      });
+    }
 
-//   let token = req.headers.authorization?.split(" ")[1];
-//     if (!token) return res.status(401).json({ message: "No token, authorization denied" });
+    // "Bearer xxxxx" থেকে শুধু token অংশটা বের করছি
+    const token = authHeader.split(" ")[1];
 
-//      try{
-//         const decoded=jwt.verify(token,process.env.JWT_SECRET);
-//         req.user=await User.findById(decoded.userId).select("-password");
-//         next();
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-//      }
-//      catch(err){
-//     res.status(401).json({ message: "Token is not valid" });
-//      }
+    // decoded এ থাকবে { id, role } - generateToken.js যেভাবে sign করেছিল
+    req.user = {
+      id: decoded.id,
+      role: decoded.role,
+    };
 
-
-// }
-
-
-// export const authorizeRoles = (...roles) => {
-//   return (req, res, next) => {
-//     if (!roles.includes(req.user.role)) {
-//       return res.status(403).json({ message: "Not authorized for this action" });
-//     }
-//     next();
-//   };
-// };
+    next();
+  } catch (err) {
+    return res.status(401).json({
+      success: false,
+      message: "Invalid or expired token",
+    });
+  }
+};
